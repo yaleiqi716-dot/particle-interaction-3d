@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D手势粒子交互系统 - 完整版</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #050505; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        }
+        canvas { display: block; }
+
+        #input_video { 
+            position: absolute; 
+            top: -1000px; 
+            left: -1000px; 
+            transform: scaleX(-1); 
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 280px;
+            background: rgba(30, 30, 30, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            transition: all 0.3s ease;
+            z-index: 10;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        #ui-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #ui-container::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+        }
+
+        #ui-container::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+
+        h2 { 
+            margin: 0 0 15px 0; 
+            font-size: 18px; 
+            font-weight: 500; 
+            letter-spacing: 1px; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); 
+            padding-bottom: 10px; 
+        }
+
+        .control-group { margin-bottom: 20px; }
+        label { 
+            display: block; 
+            margin-bottom: 8px; 
+            font-size: 12px; 
+            color: #aaa; 
+            text-transform: uppercase; 
+        }
+
+        .shape-btn {
+            display: inline-block;
+            width: 48%;
+            padding: 8px 0;
+            margin: 0 1% 8px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            color: #ddd;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .shape-btn:hover { background: rgba(255, 255, 255, 0.2); }
+        .shape-btn.active { 
+            background: #00d2ff; 
+            color: #000; 
+            font-weight: bold; 
+            border-color: #00d2ff; 
+        }
+
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 100%;
+            height: 35px;
+            border-radius: 6px;
+            cursor: pointer;
+            background: none;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { 
+            border: 1px solid rgba(255,255,255,0.2); 
+            border-radius: 6px; 
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            margin: 10px 0;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #00d2ff;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #00d2ff;
+            cursor: pointer;
+            border: none;
+        }
+
+        .slider-value {
+            display: inline-block;
+            float: right;
+            color: #00d2ff;
+            font-size: 12px;
+        }
+
+        .toggle-btn {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 13px;
+        }
+
+        .toggle-btn:hover { background: rgba(255, 255, 255, 0.2); }
+        .toggle-btn.active { 
+            background: #00d2ff; 
+            color: #000; 
+            border-color: #00d2ff;
+        }
+
+        #fullscreen-btn {
+            width: 100%;
+            padding: 10px;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.2s;
+        }
+        #fullscreen-btn:hover { background: rgba(255, 255, 255, 0.1); }
+
+        #status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00d2ff;
+            font-size: 14px;
+            background: rgba(0,0,0,0.6);
+            padding: 8px 15px;
+            border-radius: 20px;
+            pointer-events: none;
+        }
+
+        #webcam-preview {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 160px;
+            height: 120px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid rgba(255,255,255,0.1);
+            opacity: 0.7;
+            transform: scaleX(-1);
+        }
+
+        .axis-control {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .axis-label {
+            font-size: 14px;
+            color: #ddd;
+            min-width: 30px;
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #00d2ff;
+        }
+
+        .info-text {
+            font-size: 11px;
+            color: #888;
+            margin-top: 5px;
+            line-height: 1.4;
+        }
+
+        .gesture-indicator {
+            background: rgba(0, 210, 255, 0.1);
+            border: 1px solid rgba(0, 210, 255, 0.3);
+            border-radius: 6px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+
+        .gesture-indicator div {
+            font-size: 11px;
+            color: #ddd;
+            margin: 3px 0;
+        }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+    <div id="status">正在初始化摄像头与模型...</div>
+    <video id="input_video"></video>
+    <canvas id="webcam-preview"></canvas>
+
+    <div id="ui-container">
+        <h2>粒子控制台</h2>
+
+        <div class="control-group">
+            <label>选择模型</label>
+            <div id="shape-buttons">
+                <div class="shape-btn active" data-shape="heart">爱心</div>
+                <div class="shape-btn" data-shape="flower">花朵</div>
+                <div class="shape-btn" data-shape="saturn">土星</div>
+                <div class="shape-btn" data-shape="buddha">佛像(禅)</div>
+                <div class="shape-btn" data-shape="firework">烟花球</div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>粒子颜色</label>
+            <input type="color" id="color-picker" value="#00d2ff">
+        </div>
+
+        <div class="control-group">
+            <label>手势控制模式</label>
+            <div class="checkbox-wrapper">
+                <input type="checkbox" id="gesture-rotation" checked>
+                <label style="margin: 0; text-transform: none; color: #ddd;">启用手势旋转</label>
+            </div>
+            <div class="info-text">
+                ✋ 张合手掌：缩放粒子<br>
+                ↔️ 左右移动：Y轴旋转<br>
+                ↕️ 上下移动：X轴旋转
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>手势灵敏度</label>
+            <div class="axis-control">
+                <span class="axis-label">旋转</span>
+                <input type="range" id="rotation-sensitivity" min="0.5" max="5" step="0.1" value="2" style="flex: 1; margin: 0 10px;">
+                <span class="slider-value" id="rotation-sensitivity-val">2.0x</span>
+            </div>
+            <div class="axis-control">
+                <span class="axis-label">缩放</span>
+                <input type="range" id="scale-sensitivity" min="0.5" max="3" step="0.1" value="1" style="flex: 1; margin: 0 10px;">
+                <span class="slider-value" id="scale-sensitivity-val">1.0x</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>自动旋转</label>
+            <div class="checkbox-wrapper">
+                <input type="checkbox" id="auto-rotate">
+                <label style="margin: 0; text-transform: none; color: #ddd;">启用自动旋转</label>
+            </div>
+            
+            <div class="axis-control">
+                <span class="axis-label">X轴</span>
+                <input type="range" id="rotation-x" min="-5" max="5" step="0.1" value="0" style="flex: 1; margin: 0 10px;">
+                <span class="slider-value" id="rotation-x-val">0.0</span>
+            </div>
+            
+            <div class="axis-control">
+                <span class="axis-label">Y轴</span>
+                <input type="range" id="rotation-y" min="-5" max="5" step="0.1" value="1" style="flex: 1; margin: 0 10px;">
+                <span class="slider-value" id="rotation-y-val">1.0</span>
+            </div>
+            
+            <div class="axis-control">
+                <span class="axis-label">Z轴</span>
+                <input type="range" id="rotation-z" min="-5" max="5" step="0.1" value="0" style="flex: 1; margin: 0 10px;">
+                <span class="slider-value" id="rotation-z-val">0.0</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <button class="toggle-btn" id="mouse-control">🖱️ 鼠标拖拽旋转</button>
+        </div>
+
+        <button id="fullscreen-btn">⛶ 全屏模式</button>
+
+        <div class="control-group gesture-indicator">
+            <label style="margin-bottom: 5px;">手势状态</label>
+            <div>状态: <span id="hand-state" style="color:#aaa;">未检测</span></div>
+            <div>缩放: <span id="scale-val" style="color:#00d2ff;">1.0</span></div>
+            <div>位置: X=<span id="pos-x-val">0.0</span> Y=<span id="pos-y-val">0.0</span></div>
+        </div>
+    </div>
+
+<script>
+    const PARTICLE_COUNT = 25000;
+    const PARTICLE_SIZE = 0.08;
+    const TRANSITION_SPEED = 0.08;
+    const HAND_SENSITIVITY = 0.15;
+
+    let scene, camera, renderer, particles, geometry, material;
+    let currentShape = 'heart';
+    let targetPositions = [];
+    let basePositions = [];
+    let currentColor = new THREE.Color(0x00d2ff);
+
+    let handScale = 1.0;
+    let smoothedScale = 1.0;
+    let isHandDetected = false;
+
+    // 手势位置控制
+    let handPositionX = 0.5;
+    let handPositionY = 0.5;
+    let smoothedHandX = 0.5;
+    let smoothedHandY = 0.5;
+    let gestureRotationEnabled = true;
+    let rotationSensitivity = 2.0;
+    let scaleSensitivity = 1.0;
+
+    // 旋转控制变量
+    let autoRotate = false;
+    let rotationSpeedX = 0;
+    let rotationSpeedY = 0.001;
+    let rotationSpeedZ = 0;
+    let mouseControlEnabled = false;
+    let isDragging = false;
+    let previousMousePosition = { x: 0, y: 0 };
+
+    function initThreeJS() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 15;
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearColor(0x050505, 1);
+        document.body.appendChild(renderer.domElement);
+
+        geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(PARTICLE_COUNT * 3);
+        const colors = new Float32Array(PARTICLE_COUNT * 3);
+
+        for (let i = 0; i < PARTICLE_COUNT * 3; i += 3) {
+            positions[i] = (Math.random() - 0.5) * 20;
+            positions[i + 1] = (Math.random() - 0.5) * 20;
+            positions[i + 2] = (Math.random() - 0.5) * 20;
+            
+            colors[i] = currentColor.r;
+            colors[i + 1] = currentColor.g;
+            colors[i + 2] = currentColor.b;
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        material = new THREE.PointsMaterial({
+            size: PARTICLE_SIZE,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+
+        particles = new THREE.Points(geometry, material);
+        scene.add(particles);
+
+        // 添加鼠标事件监听
+        renderer.domElement.addEventListener('mousedown', onMouseDown);
+        renderer.domElement.addEventListener('mousemove', onMouseMove);
+        renderer.domElement.addEventListener('mouseup', onMouseUp);
+        renderer.domElement.addEventListener('mouseleave', onMouseUp);
+
+        // 添加触摸事件支持
+        renderer.domElement.addEventListener('touchstart', onTouchStart);
+        renderer.domElement.addEventListener('touchmove', onTouchMove);
+        renderer.domElement.addEventListener('touchend', onTouchEnd);
+
+        generateShape(currentShape);
+        animate();
+    }
+
+    function onMouseDown(event) {
+        if (mouseControlEnabled) {
+            isDragging = true;
+            previousMousePosition = { x: event.clientX, y: event.clientY };
+        }
+    }
+
+    function onMouseMove(event) {
+        if (isDragging && mouseControlEnabled) {
+            const deltaX = event.clientX - previousMousePosition.x;
+            const deltaY = event.clientY - previousMousePosition.y;
+
+            particles.rotation.y += deltaX * 0.005;
+            particles.rotation.x += deltaY * 0.005;
+
+            previousMousePosition = { x: event.clientX, y: event.clientY };
+        }
+    }
+
+    function onMouseUp() {
+        isDragging = false;
+    }
+
+    function onTouchStart(event) {
+        if (mouseControlEnabled && event.touches.length === 1) {
+            isDragging = true;
+            previousMousePosition = { 
+                x: event.touches[0].clientX, 
+                y: event.touches[0].clientY 
+            };
+        }
+    }
+
+    function onTouchMove(event) {
+        if (isDragging && mouseControlEnabled && event.touches.length === 1) {
+            const deltaX = event.touches[0].clientX - previousMousePosition.x;
+            const deltaY = event.touches[0].clientY - previousMousePosition.y;
+
+            particles.rotation.y += deltaX * 0.005;
+            particles.rotation.x += deltaY * 0.005;
+
+            previousMousePosition = { 
+                x: event.touches[0].clientX, 
+                y: event.touches[0].clientY 
+            };
+            event.preventDefault();
+        }
+    }
+
+    function onTouchEnd() {
+        isDragging = false;
+    }
+
+    function generateShape(shape) {
+        basePositions = [];
+        
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+            let x, y, z;
+            
+            switch(shape) {
+                case 'heart':
+                    const t = (i / PARTICLE_COUNT) * Math.PI * 2;
+                    x = 16 * Math.pow(Math.sin(t), 3) * 0.3;
+                    y = (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) * 0.3;
+                    z = (Math.random() - 0.5) * 2;
+                    break;
+                    
+                case 'flower':
+                    const angle = (i / PARTICLE_COUNT) * Math.PI * 8;
+                    const radius = Math.sin(angle * 3) * 3 + 3;
+                    x = Math.cos(angle) * radius;
+                    y = Math.sin(angle) * radius;
+                    z = (Math.random() - 0.5) * 2;
+                    break;
+                    
+                case 'saturn':
+                    const phi = Math.acos(-1 + (2 * i) / PARTICLE_COUNT);
+                    const theta = Math.sqrt(PARTICLE_COUNT * Math.PI) * phi;
+                    const r = 4;
+                    x = r * Math.cos(theta) * Math.sin(phi);
+                    y = r * Math.sin(theta) * Math.sin(phi);
+                    z = r * Math.cos(phi);
+                    
+                    if (Math.random() > 0.7) {
+                        const ringAngle = Math.random() * Math.PI * 2;
+                        const ringRadius = 5 + Math.random() * 2;
+                        x = Math.cos(ringAngle) * ringRadius;
+                        y = (Math.random() - 0.5) * 0.5;
+                        z = Math.sin(ringAngle) * ringRadius;
+                    }
+                    break;
+                    
+                case 'buddha':
+                    const bPhi = Math.acos(-1 + (2 * i) / PARTICLE_COUNT);
+                    const bTheta = Math.sqrt(PARTICLE_COUNT * Math.PI) * bPhi;
+                    x = 3 * Math.cos(bTheta) * Math.sin(bPhi);
+                    y = 4 * Math.cos(bPhi) + 2;
+                    z = 3 * Math.sin(bTheta) * Math.sin(bPhi);
+                    break;
+                    
+                case 'firework':
+                    const fAngle = Math.random() * Math.PI * 2;
+                    const fPhi = Math.acos(2 * Math.random() - 1);
+                    const fRadius = 2 + Math.random() * 4;
+                    x = fRadius * Math.sin(fPhi) * Math.cos(fAngle);
+                    y = fRadius * Math.sin(fPhi) * Math.sin(fAngle);
+                    z = fRadius * Math.cos(fPhi);
+                    break;
+                    
+                default:
+                    x = (Math.random() - 0.5) * 10;
+                    y = (Math.random() - 0.5) * 10;
+                    z = (Math.random() - 0.5) * 10;
+            }
+            
+            basePositions.push(x, y, z);
+        }
+        
+        targetPositions = [...basePositions];
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        // 平滑缩放
+        smoothedScale += (handScale - smoothedScale) * HAND_SENSITIVITY;
+
+        // 平滑手势位置
+        smoothedHandX += (handPositionX - smoothedHandX) * HAND_SENSITIVITY;
+        smoothedHandY += (handPositionY - smoothedHandY) * HAND_SENSITIVITY;
+
+        const positions = geometry.attributes.position.array;
+        
+        for (let i = 0; i < PARTICLE_COUNT * 3; i += 3) {
+            const targetX = basePositions[i] * smoothedScale;
+            const targetY = basePositions[i + 1] * smoothedScale;
+            const targetZ = basePositions[i + 2] * smoothedScale;
+            
+            positions[i] += (targetX - positions[i]) * TRANSITION_SPEED;
+            positions[i + 1] += (targetY - positions[i + 1]) * TRANSITION_SPEED;
+            positions[i + 2] += (targetZ - positions[i + 2]) * TRANSITION_SPEED;
+        }
+        
+        geometry.attributes.position.needsUpdate = true;
+
+        // 应用手势旋转
+        if (gestureRotationEnabled && isHandDetected && !isDragging) {
+            const targetRotationY = (smoothedHandX - 0.5) * Math.PI * 2 * rotationSensitivity;
+            const targetRotationX = (smoothedHandY - 0.5) * Math.PI * 2 * rotationSensitivity;
+            
+            particles.rotation.y += (targetRotationY - particles.rotation.y) * 0.1;
+            particles.rotation.x += (targetRotationX - particles.rotation.x) * 0.1;
+        }
+
+        // 应用自动旋转
+        if (autoRotate && !isDragging && !isHandDetected) {
+            particles.rotation.x += rotationSpeedX;
+            particles.rotation.y += rotationSpeedY;
+            particles.rotation.z += rotationSpeedZ;
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    function updateParticleColors() {
+        const colors = geometry.attributes.color.array;
+        for (let i = 0; i < PARTICLE_COUNT * 3; i += 3) {
+            colors[i] = currentColor.r;
+            colors[i + 1] = currentColor.g;
+            colors[i + 2] = currentColor.b;
+        }
+        geometry.attributes.color.needsUpdate = true;
+    }
+
+    function initMediaPipe() {
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('webcam-preview');
+        const canvasCtx = canvasElement.getContext('2d');
+
+        const hands = new Hands({
+            locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+            }
+        });
+
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        hands.onResults((results) => {
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                
+                // 计算手掌中心位置
+                const wrist = landmarks[0];
+                const middle = landmarks[9];
+                handPositionX = (wrist.x + middle.x) / 2;
+                handPositionY = (wrist.y + middle.y) / 2;
+                
+                // 计算手掌张合程度
+                const thumb = landmarks[4];
+                const index = landmarks[8];
+                const middleFinger = landmarks[12];
+                const ring = landmarks[16];
+                const pinky = landmarks[20];
+                
+                const avgX = (index.x + middleFinger.x + ring.x + pinky.x) / 4;
+                const avgY = (index.y + middleFinger.y + ring.y + pinky.y) / 4;
+                
+                const distance = Math.sqrt(
+                    Math.pow(thumb.x - avgX, 2) + 
+                    Math.pow(thumb.y - avgY, 2)
+                );
+                
+                handScale = 0.5 + distance * 8 * scaleSensitivity;
+                handScale = Math.max(0.3, Math.min(handScale, 3.0));
+                
+                isHandDetected = true;
+                document.getElementById('hand-state').textContent = '已检测';
+                document.getElementById('hand-state').style.color = '#00ff88';
+                document.getElementById('scale-val').textContent = handScale.toFixed(2);
+                document.getElementById('pos-x-val').textContent = handPositionX.toFixed(2);
+                document.getElementById('pos-y-val').textContent = handPositionY.toFixed(2);
+                
+                drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00d2ff', lineWidth: 2});
+                drawLandmarks(canvasCtx, landmarks, {color: '#ff0000', lineWidth: 1, radius: 3});
+            } else {
+                isHandDetected = false;
+                handScale = 1.0;
+                document.getElementById('hand-state').textContent = '未检测';
+                document.getElementById('hand-state').style.color = '#aaa';
+            }
+            
+            canvasCtx.restore();
+        });
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 640,
+            height: 480
+        });
+
+        camera.start().then(() => {
+            document.getElementById('status').textContent = '✓ 系统就绪 - 伸出手掌试试';
+            setTimeout(() => {
+                document.getElementById('status').style.opacity = '0';
+            }, 3000);
+        }).catch(() => {
+            document.getElementById('status').textContent = '⚠️ 摄像头未授权或不可用';
+            document.getElementById('status').style.color = '#ff6b6b';
+        });
+    }
+
+    // UI 事件监听
+    document.querySelectorAll('.shape-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentShape = btn.dataset.shape;
+            generateShape(currentShape);
+        });
+    });
+
+    document.getElementById('color-picker').addEventListener('input', (e) => {
+        currentColor = new THREE.Color(e.target.value);
+        updateParticleColors();
+    });
+
+    document.getElementById('gesture-rotation').addEventListener('change', (e) => {
+        gestureRotationEnabled = e.target.checked;
+    });
+
+    document.getElementById('rotation-sensitivity').addEventListener('input', (e) => {
+        rotationSensitivity = parseFloat(e.target.value);
+        document.getElementById('rotation-sensitivity-val').textContent = e.target.value + 'x';
+    });
+
+    document.getElementById('scale-sensitivity').addEventListener('input', (e) => {
+        scaleSensitivity = parseFloat(e.target.value);
+        document.getElementById('scale-sensitivity-val').textContent = e.target.value + 'x';
+    });
+
+    document.getElementById('auto-rotate').addEventListener('change', (e) => {
+        autoRotate = e.target.checked;
+    });
+
+    document.getElementById('rotation-x').addEventListener('input', (e) => {
+        rotationSpeedX = parseFloat(e.target.value) * 0.001;
+        document.getElementById('rotation-x-val').textContent = e.target.value;
+    });
+
+    document.getElementById('rotation-y').addEventListener('input', (e) => {
+        rotationSpeedY = parseFloat(e.target.value) * 0.001;
+        document.getElementById('rotation-y-val').textContent = e.target.value;
+    });
+
+    document.getElementById('rotation-z').addEventListener('input', (e) => {
+        rotationSpeedZ = parseFloat(e.target.value) * 0.001;
+        document.getElementById('rotation-z-val').textContent = e.target.value;
+    });
+
+    document.getElementById('mouse-control').addEventListener('click', (e) => {
+        mouseControlEnabled = !mouseControlEnabled;
+        e.target.classList.toggle('active');
+        if (mouseControlEnabled) {
+            e.target.textContent = '🖱️ 鼠标拖拽已启用';
+            renderer.domElement.style.cursor = 'grab';
+        } else {
+            e.target.textContent = '🖱️ 鼠标拖拽旋转';
+            renderer.domElement.style.cursor = 'default';
+        }
+    });
+
+    document.getElementById('fullscreen-btn').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            document.exitFullscreen();
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    initThreeJS();
+    initMediaPipe();
+</script>
+
+</body>
+</html>
